@@ -1,0 +1,36 @@
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.aps
+*.ncb
+*.opendb
+*.opensdf
+*.sdf
+*.cachefile
+*.VC.db
+*.VC.opendb
+*.ipch
+FileContentIndex/
+
+# Build results
+obj/
+bin/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+*.exe
+*.dll
+*.ilk
+*.pdb
+*.obj
+*.res
+*.log
+*.tlog
+*.recipe
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
