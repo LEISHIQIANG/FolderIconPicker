@@ -1,20 +1,11 @@
 #include <windows.h>
-#include <shlwapi.h>
 #include <string>
 #include <vector>
 #include <algorithm>
 #include <cwctype>
 #include "installer.h"
 
-#pragma comment(lib, "shlwapi.lib")
 #pragma comment(lib, "advapi32.lib")
-
-static std::wstring GetExeDir() {
-    wchar_t path[MAX_PATH];
-    GetModuleFileNameW(NULL, path, MAX_PATH);
-    PathRemoveFileSpecW(path);
-    return path;
-}
 
 static std::wstring GetExePath() {
     wchar_t path[MAX_PATH] = {};
@@ -44,45 +35,26 @@ static std::wstring MakeCommandId(const std::wstring& name, size_t index) {
 }
 
 bool RegisterAll() {
-    std::wstring exeDir = GetExeDir();
-    std::wstring iconsDir = exeDir + L"\\icons\\";
     std::wstring exePath = GetExePath();
     if (exePath.empty()) return false;
 
-    WIN32_FIND_DATAW fd;
-    HANDLE hFind = FindFirstFileW((iconsDir + L"*.ico").c_str(), &fd);
-    if (hFind == INVALID_HANDLE_VALUE) {
-        std::wstring msg = L"icons folder not found:\n" + iconsDir;
-        MessageBoxW(NULL, msg.c_str(), L"RegisterAll Error", MB_OK | MB_ICONERROR);
-        return false;
-    }
-
-    struct MenuIcon { std::wstring label; std::wstring path; };
-    std::vector<MenuIcon> icons;
-    do {
-        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-        std::wstring fname = fd.cFileName;
-        std::wstring name = fname.substr(0, fname.size() - 4);
-        icons.push_back({ name, iconsDir + fname });
-    } while (FindNextFileW(hFind, &fd));
-    FindClose(hFind);
-
-    std::sort(icons.begin(), icons.end(), [](const MenuIcon& a, const MenuIcon& b) {
-        return _wcsicmp(a.label.c_str(), b.label.c_str()) < 0;
-    });
-
+    const int iconCount = 22;
     std::vector<std::wstring> subCommands;
-    for (size_t i = 0; i < icons.size(); i++) {
-        const auto& item = icons[i];
-        std::wstring commandId = MakeCommandId(item.label, i + 1);
+    for (int i = 0; i < iconCount; i++) {
+        wchar_t label[16];
+        wsprintfW(label, L"%02d", i + 1);
+
+        std::wstring commandId = MakeCommandId(label, i + 1);
         std::wstring keyPath = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\CommandStore\\shell\\" + commandId;
 
         HKEY hKey;
         if (RegCreateKeyExW(HKEY_LOCAL_MACHINE, keyPath.c_str(), 0, NULL,
             REG_OPTION_NON_VOLATILE, KEY_SET_VALUE | KEY_CREATE_SUB_KEY, NULL, &hKey, NULL) != ERROR_SUCCESS)
             return false;
-        bool ok = SetRegStr(hKey, NULL, item.label);
-        ok = SetRegStr(hKey, L"Icon", item.path) && ok;
+        bool ok = SetRegStr(hKey, NULL, label);
+        wchar_t iconRef[MAX_PATH + 32];
+        wsprintfW(iconRef, L"%s,-%d", exePath.c_str(), 101 + i);
+        ok = SetRegStr(hKey, L"Icon", iconRef) && ok;
         RegCloseKey(hKey);
         if (!ok) return false;
 
@@ -90,7 +62,7 @@ bool RegisterAll() {
         if (RegCreateKeyExW(HKEY_LOCAL_MACHINE, (keyPath + L"\\command").c_str(), 0, NULL,
             REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, NULL, &hCmd, NULL) != ERROR_SUCCESS)
             return false;
-        std::wstring cmd = L"\"" + exePath + L"\" --applydir \"%1\" \"" + item.path + L"\"";
+        std::wstring cmd = L"\"" + exePath + L"\" --applydir \"%1\" " + std::to_wstring(i);
         ok = SetRegStr(hCmd, NULL, cmd);
         RegCloseKey(hCmd);
         if (!ok) return false;

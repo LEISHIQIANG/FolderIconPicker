@@ -47,11 +47,5 @@
   <ItemGroup>
     <ResourceCompile Include="resource.rc" />
   </ItemGroup>
-  <ItemGroup>
-    <_Icons Include="icons\**\*" Exclude="icons\**\*.gitkeep" />
-  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
-  <Target Name="CopyIcons" AfterTargets="Build">
-    <Copy SourceFiles="@(_Icons)" DestinationFolder="$(OutDir)icons" SkipUnchangedFiles="true" />
-  </Target>
 </Project>

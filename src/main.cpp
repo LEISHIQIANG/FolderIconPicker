@@ -1612,14 +1612,34 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR cmdline, int show_cmd) 
         if (argv2) LocalFree(argv2);
         return ok ? 0 : 1;
     }
-    // --applydir "<folder>" "<ico>" -- called from right-click menu
+    // --applydir "<folder>" [<index>|<ico>] -- called from right-click menu
+    // index = extract from embedded resource; otherwise use file path
     if (cmdline && (wcscmp(cmdline, L"--applydir") == 0 || wcsncmp(cmdline, L"--applydir ", 11) == 0)) {
         int argc2; wchar_t** argv2 = CommandLineToArgvW(GetCommandLineW(), &argc2);
         bool ok = false;
         if (argv2 && argc2 == 4) {
             const wchar_t* folder = argv2[2];
-            const wchar_t* ico    = argv2[3];
-            ok = ApplyFolderIcon(folder, ico);
+            const wchar_t* arg3   = argv2[3];
+            if (arg3[0] >= L'0' && arg3[0] <= L'9') {
+                int idx = _wtoi(arg3);
+                if (idx >= 0 && idx < g_ico_count) {
+                    const IcoResource& res = g_ico_resources[idx];
+                    wchar_t tmpDir[MAX_PATH], tmpPath[MAX_PATH];
+                    DWORD len = GetTempPathW(MAX_PATH, tmpDir);
+                    if (len > 0 && len < MAX_PATH) {
+                        wsprintfW(tmpPath, L"%sfip_%d.ico", tmpDir, idx);
+                        HANDLE hf = CreateFileW(tmpPath, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+                        if (hf != INVALID_HANDLE_VALUE) {
+                            DWORD written;
+                            if (WriteFile(hf, res.data, res.size, &written, nullptr) && written == res.size)
+                                ok = ApplyFolderIcon(folder, tmpPath);
+                            CloseHandle(hf);
+                        }
+                    }
+                }
+            } else {
+                ok = ApplyFolderIcon(folder, arg3);
+            }
         }
         if (argv2) LocalFree(argv2);
         return ok ? 0 : 1;
